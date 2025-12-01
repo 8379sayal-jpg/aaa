@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HAPPY BIRTHDAY PRINCESS — Insha</title>
+<style>
+  :root{ --accent:#ff4f8b; --bg1:#0b1020; --bg2:#3b1453; }
+  *{box-sizing:border-box}
+  body{
+    margin:0;height:100vh;overflow:hidden;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    background: linear-gradient(180deg,var(--bg1),var(--bg2));
+    color:#fff; -webkit-font-smoothing:antialiased;
+  }
+
+  /* slides container (viewport) */
+  .slides-viewport{ position:relative; width:100%; height:100vh; overflow:hidden; }
+
+  /* sliding row */
+  .slides-row{
+    display:flex; height:100vh; transition: transform .65s cubic-bezier(.2,.9,.3,1);
+    will-change: transform;
+  }
+
+  .slide{
+    min-width:100%; height:100vh; padding:30px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; text-align:center;
+    /* entrance style */
+    transform-origin:center;
+  }
+
+  h1{ font-size:2.4rem; margin:0; line-height:1.05; letter-spacing:0.6px }
+  p { font-size:1.05rem; margin:0; max-width:880px; color:rgba(255,255,255,0.95) }
+
+  /* controls */
+  .controls{ position: absolute; left:0; right:0; bottom:26px; display:flex; justify-content:center; gap:12px; z-index:40; }
+  .btn{
+    background:#fff; color:var(--accent); border:none; padding:12px 18px; border-radius:999px;
+    font-weight:700; cursor:pointer; box-shadow:0 8px 26px rgba(0,0,0,.25);
+  }
+  .btn[disabled]{ opacity:.45; cursor:default; }
+
+  /* dots */
+  .dots{ position:absolute; bottom:92px; left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:40; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,.35); }
+  .dot.active{ background:#fff; box-shadow:0 0 8px rgba(255,255,255,.5); }
+
+  /* heart (floating) */
+  .heart{
+    position:fixed; width:18px; height:18px; background:var(--accent); transform:rotate(-45deg);
+    border-radius:3px; z-index:5; pointer-events:none; opacity:.9;
+  }
+  .heart:before,.heart:after{ content:''; position:absolute; width:18px; height:18px; background:var(--accent); border-radius:50%;}
+  .heart:before{ top:-9px; left:0 } .heart:after{ left:9px; top:0 }
+
+  /* secret letter */
+  .letter{
+    background: rgba(255,255,255,0.06); color: #fff; padding:18px; border-radius:12px;
+    max-width:840px; box-shadow:0 12px 36px rgba(0,0,0,.35); text-align:left; font-size:1rem;
+    line-height:1.5;
+  }
+
+  /* small */
+  @media (max-width:520px){
+    h1{ font-size:1.6rem } p{ font-size:0.95rem }
+    .btn{ padding:10px 14px }
+    .letter{ font-size:0.95rem }
+  }
+
+  /* fireworks canvas sits behind */
+  canvas#fw { position:fixed; left:0; top:0; width:100vw; height:100vh; z-index:0; pointer-events:none; }
+  .slides-row, .slide { z-index:2; position:relative; }
+</style>
+</head>
+<body>
+
+<div class="slides-viewport">
+  <div class="slides-row" id="slidesRow">
+    <!-- Slide 1 -->
+    <section class="slide" data-index="0">
+      <h1>HAPPY BIRTHDAY PRINCESS 🥹🫀</h1>
+      <p>Today is yours — smile wide, breathe deep, and let me fill this little page with love for you.</p>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide" data-index="1">
+      <h1>For Insha</h1>
+      <p>You bring light to my days and warmth to my nights. Your laugh — my favorite melody. Your presence — my home.</p>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide" data-index="2">
+      <h1>Promises</h1>
+      <p>I promise to be there in storms, celebrate your wins, and love you even when words fall short.</p>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide" data-index="3">
+      <h1>Wishes</h1>
+      <p>May happiness find you in unexpected places, may dreams chase you down, and may love never leave your side.</p>
+    </section>
+
+    <!-- Slide 5 (visual) -->
+    <section class="slide" data-index="4">
+      <h1>Celebrate with me</h1>
+      <p>Close your eyes for a second — imagine fireworks, balloons, and every good thing sent for you tonight.</p>
+    </section>
+
+    <!-- Slide 6 (secret letter) -->
+    <section class="slide" data-index="5">
+      <h1>💌 A Secret Letter</h1>
+      <div class="letter">
+        <p>My dearest Insha,</p>
+        <p>Every moment with you becomes a memory I hoard — small, perfect pieces of time: your hand in mine, your smile at midnight, your voice when you whisper “I’m okay.”</p>
+        <p>I wish for you the calm you give others and the joy you bring into my life. I love you more than I can write. Happy Birthday, my princess — always yours.</p>
+        <p style="text-align:right; font-weight:700;">— Forever</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- dots + controls -->
+  <div class="dots" id="dots"></div>
+  <div class="controls">
+    <button class="btn" id="prevBtn" aria-label="Previous">◀ Prev</button>
+    <button class="btn" id="nextBtn" aria-label="Next">Next ▶</button>
+  </div>
+</div>
+
+<!-- fireworks canvas -->
+<canvas id="fw"></canvas>
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=> {
+  const slidesRow = document.getElementById('slidesRow');
+  const slides = Array.from(slidesRow.querySelectorAll('.slide'));
+  const total = slides.length;
+  const dotsContainer = document.getElementById('dots');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  let index = 0;
+
+  // create dots
+  slides.forEach((s,i)=>{
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===0 ? ' active' : '');
+    d.dataset.i = i;
+    d.addEventListener('click', ()=> goTo(Number(d.dataset.i)));
+    dotsContainer.appendChild(d);
+  });
+  const dots = Array.from(dotsContainer.children);
+
+  function updateControls(){
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === total - 1;
+    dots.forEach((d,i)=> d.classList.toggle('active', i === index));
+  }
+
+  function goTo(i){
+    if (typeof i !== 'number' || isNaN(i)) return;
+    const target = Math.max(0, Math.min(total - 1, i));
+    index = target;
+    slidesRow.style.transform = translateX(-${index * 100}%);
+    updateControls();
+    // subtle per-slide entrance transform (works as visual)
+    slides.forEach((s,si)=>{
+      s.style.opacity = si===index ? '1' : '0.0';
+      s.style.transform = si===index ? 'scale(1)' : 'scale(1.02)';
+    });
+  }
+
+  // Next / Prev handlers
+  prevBtn.addEventListener('click', ()=> { if(index > 0) goTo(index - 1); });
+  nextBtn.addEventListener('click', ()=> { if(index < total - 1) goTo(index + 1); });
+
+  // keyboard navigation
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight' && index < total - 1) goTo(index + 1);
+    if(e.key === 'ArrowLeft' && index > 0) goTo(index - 1);
+  });
+
+  // touch swipe support
+  let touchStartX = null, touchStartY = null;
+  slidesRow.addEventListener('touchstart', (ev)=>{
+    const t = ev.touches[0];
+    touchStartX = t.clientX; touchStartY = t.clientY;
+  }, {passive:true});
+  slidesRow.addEventListener('touchend', (ev)=>{
+    if(touchStartX === null) return;
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    touchStartX = touchStartY = null;
+    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)){
+      if(dx < 0 && index < total - 1) goTo(index + 1);
+      if(dx > 0 && index > 0) goTo(index - 1);
+    }
+  }, {passive:true});
+
+  // initialize
+  goTo(0);
+
+  // light floating hearts (efficient)
+  setInterval(()=>{
+    const h = document.createElement('div');
+    h.className = 'heart';
+    h.style.left = (5 + Math.random()*90) + 'vw';
+    h.style.bottom = '-10px';
+    const dur = 4500 + Math.random()*3500;
+    h.style.transition = transform ${dur}ms linear, bottom ${dur}ms linear, opacity ${dur}ms linear;
+    document.body.appendChild(h);
+    // trigger animation frame
+    requestAnimationFrame(()=>{
+      h.style.transform = 'rotate(-45deg) translateY(-110vh) scale(1.2)';
+      h.style.opacity = '0';
+      h.style.bottom = '110vh';
+    });
+    setTimeout(()=> { try{ h.remove(); } catch(e){} }, dur + 200);
+  }, 420);
+
+  // FIREWORKS (canvas) - robust & resize-safe
+  const canvas = document.getElementById('fw');
+  const ctx = canvas.getContext('2d');
+  function fitCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  fitCanvas();
+  window.addEventListener('resize', fitCanvas);
+
+  const fireworks = []; // rockets
+  const particles = [];
+
+  function rand(min, max){ return Math.random()*(max-min)+min; }
+
+  class Rocket {
+    constructor(){
+      this.x = rand(50, canvas.width-50);
+      this.y = canvas.height + 10;
+      this.vy = rand(6,10);
+      this.target = rand(canvas.height*0.15, canvas.height*0.45);
+      this.color = hsl(${Math.floor(rand(0,360))},80%,60%);
+      this.exploded = false;
+    }
+    update(){
+      this.y -= this.vy;
+      if(this.y <= this.target && !this.exploded){
+        this.explode();
+        this.exploded = true;
+      }
+    }
+    explode(){
+      const count = Math.floor(rand(20, 60));
+      for(let i=0;i<count;i++){
+        particles.push(new Particle(this.x, this.y, this.color));
+      }
+    }
+    draw(){
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 2.2, 0, Math.PI*2);
+      ctx.fillStyle = this.color;
+      ctx.fill();
+    }
+  }
+
+  class Particle {
+    constructor(x,y,color){
+      this.x = x; this.y = y;
+      const a = rand(0, Math.PI*2);
+      const s = rand(1.5, 5);
+      this.vx = Math.cos(a)*s; this.vy = Math.sin(a)*s;
+      this.life = 1;
+      this.decay = rand(0.015, 0.03);
+      this.color = color;
+    }
+    update(){
+      this.vy += 0.06; // gravity
+      this.x += this.vx; this.y += this.vy;
+      this.life -= this.decay;
+      return this.life <= 0;
+    }
+    draw(){
+      ctx.globalAlpha = Math.max(0, this.life);
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 2.2, 0, Math.PI*2);
+      ctx.fillStyle = this.color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function loop(){
+    // fade scene slightly
+    ctx.fillStyle = "rgba(3,3,8,0.2)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // occasionally launch rockets
+    if(Math.random() < 0.03) fireworks.push(new Rocket());
+
+    // update rockets
+    for(let i = fireworks.length-1; i>=0; i--){
+      fireworks[i].update();
+      fireworks[i].draw();
+      if(fireworks[i].exploded) fireworks.splice(i,1);
+    }
+
+    // update particles
+    for(let i = particles.length-1; i>=0; i--){
+      const p = particles[i];
+      p.draw();
+      if(p.update()) particles.splice(i,1);
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+}); // DOMContentLoaded
+</script>
+
+</body>
+</html>
